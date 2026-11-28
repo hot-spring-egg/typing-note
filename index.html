@@ -214,6 +214,7 @@
     @keyframes wobble { 0%,60%,100% { transform: rotate(0); } 70% { transform: rotate(-12deg); } 80% { transform: rotate(10deg); } 90% { transform: rotate(-6deg); } }
 
     /* ---------- キーボード ---------- */
+    .kb-slot { width: 100%; }   /* はばを 100% に（キーボードの 大きさから はばが きまると fitScreen が ちぢむ いっぽうに なる） */
     .dock { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; }
     .kb { position: relative; width: calc(var(--k) * 12.35); max-width: 100%; }
     .kb-row { display: flex; gap: calc(var(--k) * .1); margin-bottom: calc(var(--k) * .1); }
@@ -278,7 +279,15 @@
 
     /* ---------- じゅんび（ホームポジション） ---------- */
     .ready-card { width: 100%; max-width: 820px; padding: 26px clamp(14px, 4vw, 28px) 16px; text-align: center; margin-top: 8px; }
-    .ready-card h2 { margin: 0 0 4px; font-size: clamp(1.25rem, 4vw, 1.7rem); font-weight: 800; }
+    .ready-card h2 { margin: 0 0 2px; font-size: clamp(1.4rem, 5vw, 2.2rem); font-weight: 800; }
+    .ready-sub { margin: 2px 0 4px; font-size: clamp(1rem, 3.2vw, 1.35rem); font-weight: 700; color: #5b5e78; min-height: 1.5em; }
+    .ready-sub.bad { color: #c0392b; }
+    .steps { display: flex; justify-content: center; gap: 10px; margin: 0 0 6px; }
+    .steps i { width: 13px; height: 13px; border-radius: 50%; background: #e2dcc4; transition: all .2s; }
+    .steps i.done { background: var(--sage); }
+    .steps i.now { background: var(--terracotta); transform: scale(1.35); }
+    .ready-actions { display: flex; justify-content: center; gap: 10px; margin-top: 4px; }
+    .fj.now { border-style: solid; border-color: var(--terracotta); color: var(--terracotta); transform: scale(1.08); }
     .ready-card p { margin: 6px 0; line-height: 1.7; font-size: clamp(.9rem, 2.6vw, 1.05rem); }
     .fj-check { display: flex; justify-content: center; gap: 14px; margin: 10px 0 12px; }
     .fj {
@@ -286,7 +295,7 @@
       background: #fff; border: 3px dashed #cfd2dc; font-size: 1.15rem; font-weight: 800;
       transition: all .15s;
     }
-    .fj.ok { border-style: solid; border-color: var(--sage); background: #e9f4ee; color: #3f7f5f; }
+    .fj.ok { border-style: solid; border-color: var(--sage); background: #e9f4ee; color: #3f7f5f; transform: none; }
     .countdown {
       position: fixed; inset: 0; z-index: 60;
       display: grid; place-items: center;
@@ -399,7 +408,7 @@
     .field {
       position: relative; overflow: hidden;
       width: 100%; max-width: 900px;
-      flex: 1 1 auto; min-height: 120px; max-height: 640px;
+      flex: 1 1 auto; min-height: clamp(120px, 40vh, 320px); max-height: 640px;   /* たまごが おちる ばしょを しっかり とる */
       border-radius: 6px;
       background: linear-gradient(#cfe8f5, #f1f8fb 70%);
       border: 4px solid #fff;
@@ -486,7 +495,11 @@
     @media (max-height: 500px) {
       .screen.fit .ready-card { padding-top: 16px; padding-bottom: 6px; }
       .screen.fit .ready-card h2 { font-size: 1.05rem; }
-      .screen.fit .ready-help { display: none; }
+      .screen.fit .steps { display: none; }
+      .screen.fit .ready-sub { min-height: 0; margin: 0; font-size: .95rem; }
+      .screen.fit .fj { padding: 4px 12px; font-size: 1rem; }
+      .screen.fit .ready-actions { margin-top: 0; }
+      #s-game .field { min-height: 110px; }
       .screen.fit .ready-card .linkish { padding: 0; font-size: .85rem; }
     }
     /* ゲーム中は 数字の だんを はぶいて、てを すこし ちいさく（1画面に おさめる） */
@@ -603,15 +616,17 @@
     </div>
     <div class="paper ready-card">
       <div class="tape mustard"></div>
-      <h2>ゆびを ホームポジションに おこう</h2>
-      <p class="ready-help">F と J には <b>ぽっち</b>が あるよ。ひとさしゆびで さわって たしかめてね。<br>ほかの ゆびも となりに ならべよう。</p>
-      <div class="fj-check">
-        <span class="fj" id="fj-f">F ☐</span>
-        <span class="fj" id="fj-j">J ☐</span>
-      </div>
-      <p><b>F と J を いっしょに おすと スタート！</b></p>
+      <div class="steps" id="ready-dots" aria-hidden="true"></div>
+      <h2 id="ready-title"></h2>
+      <p class="ready-sub" id="ready-sub" aria-live="polite"></p>
+      <div class="fj-check" id="ready-chips"></div>
       <div class="kb-slot"></div>
-      <button class="linkish" type="button" data-act="force-start">（うまく いかない ときは ここを おしてね）</button>
+      <div class="ready-actions">
+        <button class="pill" type="button" data-act="ready-say" id="ready-say">🔊 きく</button>
+        <button class="pill" type="button" data-act="ready-skip" id="ready-skip">とばす ▶</button>
+      </div>
+      <button class="linkish" type="button" data-act="tutorial" id="ready-tutorial">📖 ゆびの おきかたを れんしゅうする</button>
+      <button class="linkish" type="button" data-act="force-start" id="ready-force">（うまく いかない ときは ここを おしてね）</button>
     </div>
   </section>
 
@@ -743,6 +758,9 @@
       <h2 id="set-title">せってい</h2>
       <button class="toggle" type="button" data-set="sound">
         <span>おと<small>ただしい ときや まちがえた ときに おとが なるよ</small></span><span class="sw"></span>
+      </button>
+      <button class="toggle" type="button" data-set="speak">
+        <span>よみあげ<small>じゅんびの がめんで せつめいを こえで よむよ（「おと」が ON の とき）</small></span><span class="sw"></span>
       </button>
       <button class="toggle" type="button" data-set="blind">
         <span>キーボードを みないで うつ<small>がめんの キーの もじと めじるしを かくすよ。なれてきたら ちょうせん！</small></span><span class="sw"></span>
@@ -1165,7 +1183,7 @@
      * ================================================================= */
     var SAVE_KEY = 'ontama_typing_note_v1';
     function defaults() {
-      return { stages: {}, game: { slow: 0, normal: 0, fast: 0 }, settings: { sound: true, blind: false, unlockAll: false } };
+      return { stages: {}, game: { slow: 0, normal: 0, fast: 0 }, tutorialDone: false, settings: { sound: true, speak: true, blind: false, unlockAll: false } };
     }
     function load() {
       var d = defaults();
@@ -1174,6 +1192,7 @@
         if (raw && typeof raw === 'object') {
           if (raw.stages && typeof raw.stages === 'object') d.stages = raw.stages;
           if (raw.game) Object.keys(d.game).forEach(function (k) { d.game[k] = +raw.game[k] || 0; });
+          d.tutorialDone = raw.tutorialDone === true;
           if (raw.settings) Object.keys(d.settings).forEach(function (k) {
             if (typeof raw.settings[k] === 'boolean') d.settings[k] = raw.settings[k];
           });
@@ -1242,6 +1261,7 @@
     function show(name) {
       Object.keys(screens).forEach(function (k) { screens[k].hidden = k !== name; });
       current = name;
+      stopSpeak();
       Dock.clear();
       Dock.setBlind(false);
       Dock.mount(screens[name]);
@@ -1332,18 +1352,145 @@
     var ready = null;       // { label, onGo, onBack }
     var counting = false;
 
+    // はじめての 子むけに、ホームポジションを 1つずつ たしかめる ステップ。
+    // （1年生でも わかるように、1がめんに 1つの ことだけ）
+    var TUTORIAL = [
+      { title: 'F の ぽっちを さがそう', sub: 'ひだりての ひとさしゆびで F を おしてね', keys: ['f'],
+        say: 'エフの キーには、ぽっちが あるよ。ひだりての ひとさしゆびで さわって、エフを おしてね。' },
+      { title: 'J の ぽっちを さがそう', sub: 'みぎての ひとさしゆびで J を おしてね', keys: ['j'],
+        say: 'ジェイの キーにも、ぽっちが あるよ。みぎての ひとさしゆびで、ジェイを おしてね。' },
+      { title: 'ひだりての ゆびを ならべよう', sub: 'A S D F を じゅんばんに おしてね', keys: ['a', 's', 'd', 'f'],
+        say: 'ひだりての ゆびを、エー、エス、ディー、エフに ならべよう。こゆびから じゅんばんに おしてね。' },
+      { title: 'みぎての ゆびを ならべよう', sub: 'J K L ; を じゅんばんに おしてね', keys: ['j', 'k', 'l', ';'],
+        say: 'みぎての ゆびを、ジェイ、ケー、エル、セミコロンに ならべよう。ひとさしゆびから じゅんばんに おしてね。' },
+      { title: 'おやゆびは スペース', sub: 'おやゆびで スペースを おしてね', keys: [' '],
+        say: 'おやゆびは、スペースキーの うえに おくよ。おやゆびで、スペースを おしてね。' }
+    ];
+    var FINAL_STEP = { title: 'F と J を いっしょに おしてね', sub: 'おすと スタート！',
+      say: 'ゆびを ならべたら、エフと ジェイを いっしょに おしてね。スタートするよ。' };
+    var KEY_YOMI = { f: 'エフ', j: 'ジェイ', a: 'エー', s: 'エス', d: 'ディー', k: 'ケー', l: 'エル', ';': 'セミコロン', ' ': 'スペース' };
+
+    var R = null;   // { steps, i, got }
+
+    // よみあげ（ブラウザの こえ）。日本語の こえが ない 端末では よまない
+    function canSpeak() {
+      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
+      var v = speechSynthesis.getVoices();
+      return !v.length || v.some(function (x) { return /^ja/i.test(x.lang); });
+    }
+    function speak(text) {
+      if (!save.settings.sound || !save.settings.speak || !canSpeak()) return;
+      try {
+        speechSynthesis.cancel();
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ja-JP'; u.rate = 0.9; u.pitch = 1.1;
+        speechSynthesis.speak(u);
+      } catch (e) { /* よめなくても すすめる */ }
+    }
+    function stopSpeak() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+
     function openReady(opts) {
       ready = opts;
       document.getElementById('ready-label').textContent = opts.label;
       show('ready');
       Dock.setBlind(save.settings.blind);
-      'asdfjkl;'.split('').forEach(function (k) { keyEls[k].classList.add('glow'); });
-      Object.keys(HOME).forEach(function (f) { Dock.fingerOn(f, 'lit'); });
-      updateFJ();
+      R = { steps: save.tutorialDone ? [] : TUTORIAL, i: 0, got: 0 };
+      renderReady();
+      speak(readyStep().say);
     }
+
+    function readyStep() { return R.i < R.steps.length ? R.steps[R.i] : FINAL_STEP; }
+
+    function chip(label, cls, id) {
+      var c = document.createElement('span');
+      c.className = 'fj' + (cls ? ' ' + cls : '');
+      if (id) c.id = id;
+      c.textContent = label;
+      return c;
+    }
+
+    function renderReady() {
+      var st = readyStep(), isFinal = st === FINAL_STEP;
+      var dots = document.getElementById('ready-dots');
+      dots.textContent = '';
+      dots.hidden = !R.steps.length;
+      for (var n = 0; n <= R.steps.length && R.steps.length; n++) {
+        var d = document.createElement('i');
+        d.className = n < R.i ? 'done' : n === R.i ? 'now' : '';
+        dots.appendChild(d);
+      }
+      document.getElementById('ready-title').textContent = st.title;
+      var sub = document.getElementById('ready-sub');
+      sub.className = 'ready-sub';
+      sub.textContent = st.sub;
+
+      var chips = document.getElementById('ready-chips');
+      chips.textContent = '';
+      Dock.clear();
+      if (isFinal) {
+        chips.appendChild(chip('F ☐', '', 'fj-f'));
+        chips.appendChild(chip('J ☐', '', 'fj-j'));
+        'asdfjkl;'.split('').forEach(function (k) { keyEls[k].classList.add('glow'); });
+        Object.keys(HOME).forEach(function (f) { Dock.fingerOn(f, 'lit'); });
+      } else {
+        st.keys.forEach(function (k, idx) {
+          var done = idx < R.got;
+          chips.appendChild(chip(keyLabel(k) + ' ' + (done ? '✅' : '☐'), done ? 'ok' : idx === R.got ? 'now' : ''));
+          if (done) keyEls[k].classList.add('glow');
+        });
+        Dock.setTarget(st.keys[R.got]);
+      }
+      document.getElementById('ready-skip').hidden = isFinal;
+      document.getElementById('ready-force').hidden = !isFinal;
+      document.getElementById('ready-tutorial').hidden = !(isFinal && !R.steps.length);
+      document.getElementById('ready-say').hidden = !canSpeak();
+      if (isFinal) updateFJ();
+      fitScreen();
+    }
+
+    function nextReadyStep() {
+      R.i++; R.got = 0;
+      if (R.i >= R.steps.length && R.steps.length && !save.tutorialDone) {
+        save.tutorialDone = true;   // つぎからは みじかい じゅんびだけ
+        persist();
+      }
+      renderReady();
+      speak(readyStep().say);
+    }
+
+    function readyKey(k) {
+      var st = readyStep();
+      if (st === FINAL_STEP) { if (k === 'f' || k === 'j') updateFJ(); return; }
+      if (R.got >= st.keys.length) return;   // つぎの ステップへ うつる さいちゅう
+      var want = st.keys[R.got];
+      var sub = document.getElementById('ready-sub');
+      if (k === want) {
+        R.got++;
+        Dock.flash(k, 'hit', 150);
+        SFX.ok(R.got);
+        if (R.got >= st.keys.length) {
+          renderReady();
+          Dock.setTarget(null);
+          sub.textContent = 'できた！ 🎉';
+          SFX.combo();
+          var at = R;
+          setTimeout(function () { if (R === at && current === 'ready') nextReadyStep(); }, 900);
+        } else {
+          renderReady();
+        }
+      } else {
+        SFX.miss();
+        Dock.flash(k, 'wrong', 320);
+        sub.className = 'ready-sub bad';
+        sub.textContent = 'それは ' + keyLabel(k) + ' だよ。' + keyLabel(want) + ' を おしてね';
+        speak('それは ' + (KEY_YOMI[k] || keyLabel(k)) + ' だよ。' + KEY_YOMI[want] + ' を おしてね。');
+      }
+    }
+
     function updateFJ() {
-      var f = !!held.f, j = !!held.j;
       var ef = document.getElementById('fj-f'), ej = document.getElementById('fj-j');
+      if (!ef || !ej) return;
+      var f = !!held.f, j = !!held.j;
       ef.classList.toggle('ok', f); ef.textContent = 'F ' + (f ? '✅' : '☐');
       ej.classList.toggle('ok', j); ej.textContent = 'J ' + (j ? '✅' : '☐');
       fingerEls.L2.classList.toggle('on', f);
@@ -1975,7 +2122,7 @@
       if (e.repeat) return;
       held[k] = true;
 
-      if (current === 'ready') { if (k === 'f' || k === 'j') updateFJ(); return; }
+      if (current === 'ready') { if (!counting) readyKey(k); return; }
       if (current === 'play' && P) playKey(k);
       else if (current === 'game' && G && G.running) gameKey(k);
       else if (current === 'guide') guideKey(k);
@@ -1983,7 +2130,7 @@
     document.addEventListener('keyup', function (e) {
       var k = keyFromEvent(e);
       if (k != null) delete held[k];
-      if (current === 'ready' && (k === 'f' || k === 'j') && !counting) updateFJ();
+      if (current === 'ready' && (k === 'f' || k === 'j') && !counting && R && readyStep() === FINAL_STEP) updateFJ();
     });
     window.addEventListener('blur', function () { held = {}; if (current === 'ready' && !counting) updateFJ(); });
 
@@ -2049,6 +2196,9 @@
         else if (act === 'title' || act === 'map' || act === 'gsetup' || act === 'guide') show(act);
         else if (act === 'back-from-ready') { var back = ready && ready.back; ready = null; show(back || 'title'); }
         else if (act === 'force-start') { if (!counting && ready) countdown(); }
+        else if (act === 'ready-skip') { if (R && readyStep() !== FINAL_STEP) nextReadyStep(); }
+        else if (act === 'ready-say') { if (R) speak(readyStep().say); }
+        else if (act === 'tutorial') { if (R && !counting) { R = { steps: TUTORIAL, i: 0, got: 0 }; renderReady(); speak(readyStep().say); } }
         else if (act === 'quit-play') { P = null; show('map'); }
         else if (act === 'quit-game') { if (G) G.running = false; G = null; show('gsetup'); }
         else if (act === 'game-ready') openGameReady();
