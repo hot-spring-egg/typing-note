@@ -271,11 +271,22 @@
     .finger[data-f="3"] { --tp: var(--f3p); --tc: var(--f3); }
     .finger[data-f="2"] { --tp: var(--f2p); --tc: var(--f2); }
     .finger[data-f="1"] { --tp: var(--f1p); --tc: var(--f1); }
-    .finger.on .nail, .finger.lit .nail { fill-opacity: 1; }
-    .finger.on .ring { opacity: 1; }
-    .finger.lit .ring { opacity: .45; }
+    .finger .fill { transition: fill .15s; }
+    .finger .ptr { fill: var(--tc); stroke: #fff; stroke-width: 3; stroke-linejoin: round; display: none; filter: drop-shadow(0 2px 2px rgba(0,0,0,.25)); }
+    /* つぎに つかう ゆび：ゆび ぜんたいを その色に ぬり、ふとい ふちどり＋▼で しめす */
+    .finger.on .fill { fill: var(--tc); }
+    .finger.on .nail { fill: #fff; fill-opacity: .9; }
+    .finger.on .ring { opacity: 1; stroke-width: 18; animation: ringpulse .9s ease-in-out infinite; }
+    .finger.on .ptr { display: inline; }
     .finger.on { animation: hop .7s ease-in-out infinite; }
-    @keyframes hop { 50% { transform: translateY(-8px); } }
+    /* ホームポジション（ぜんぶの ゆび）：うすい 色で ぬる */
+    .finger.lit .fill { fill: var(--tp); }
+    .finger.lit .nail { fill-opacity: 1; }
+    .finger.lit .ring { opacity: .6; }
+    /* どれかの ゆびが はねている ときは、ほかの ゆびの つめを うすく */
+    .hands.has-on .finger:not(.on):not(.lit) .nail { fill-opacity: .2; }
+    @keyframes hop { 50% { transform: translateY(-10px); } }
+    @keyframes ringpulse { 50% { stroke-width: 26; opacity: .55; } }
 
     /* ---------- じゅんび（ホームポジション） ---------- */
     .ready-card { width: 100%; max-width: 820px; padding: 26px clamp(14px, 4vw, 28px) 16px; text-align: center; margin-top: 8px; }
@@ -747,8 +758,8 @@
   <div class="dock" id="dock">
     <div class="kb" id="kb"></div>
     <div class="hands">
-      <svg class="hand left" id="hand-l" viewBox="0 4 210 316" aria-hidden="true"></svg>
-      <svg class="hand right" id="hand-r" viewBox="0 4 210 316" aria-hidden="true"></svg>
+      <svg class="hand left" id="hand-l" viewBox="-6 -22 222 342" aria-hidden="true"></svg>
+      <svg class="hand right" id="hand-r" viewBox="-6 -22 222 342" aria-hidden="true"></svg>
     </div>
   </div>
 
@@ -895,7 +906,9 @@
           ring: '<path class="ring" d="' + d + '"/>',
           line: '<path class="line" d="' + d + '"/>',
           fill: '<path class="fill" d="' + d + '"/>',
-          nail: '<rect class="nail" x="' + r1(-nw / 2) + '" y="' + r1(-f.L + 3.5) + '" width="' + r1(nw) + '" height="' + r1(nh) + '" rx="' + r1(nw * 0.48) + '"/>'
+          nail: '<rect class="nail" x="' + r1(-nw / 2) + '" y="' + r1(-f.L + 3.5) + '" width="' + r1(nw) + '" height="' + r1(nh) + '" rx="' + r1(nw * 0.48) + '"/>' +
+                // ▼（おやゆびは 2本の ▼が ぶつかるので つけない）
+                (f.n === 1 ? '' : '<path class="ptr" d="M-19 ' + r1(-f.L - 46) + ' L19 ' + r1(-f.L - 46) + ' L0 ' + r1(-f.L - 14) + ' Z"/>')
         };
         Object.keys(layers).forEach(function (k) {
           layers[k] += '<g transform="translate(' + f.bx + ' ' + f.by + ') rotate(' + f.a + ')">' +
@@ -904,7 +917,7 @@
       });
       return layers.ring +
         '<g>' + '<path class="line" d="' + PALM + '"/>' + layers.line + '</g>' +
-        '<g>' + '<path class="fill" d="' + PALM + '"/>' + layers.fill + '</g>' +
+        '<g>' + layers.fill + '<path class="fill" d="' + PALM + '"/>' + '</g>' +   // てのひらを うえに：ゆびの 色が てのひらに はみださない
         layers.nail;
     }
     document.getElementById('hand-l').innerHTML = handSVG('L');
@@ -925,6 +938,7 @@
 
     /* ---------- キーボードと ての ひょうじ ---------- */
     var dock = document.getElementById('dock');
+    var handsEl = dock.querySelector('.hands');
     var Dock = {
       target: null,
       mount: function (screenEl) {
@@ -936,12 +950,14 @@
         Object.keys(keyEls).forEach(function (k) { keyEls[k].classList.remove('target', 'glow', 'hit', 'wrong'); });
         Object.keys(fingerEls).forEach(function (k) { fingerEls[k].classList.remove('on', 'lit'); });
         this.target = null;
+        handsEl.classList.remove('has-on');
       },
       // つぎに うつ キーを めだたせ、その ゆびを はねさせる
       setTarget: function (k) {
         if (this.target && keyEls[this.target]) keyEls[this.target].classList.remove('target');
         Object.keys(fingerEls).forEach(function (id) { fingerEls[id].classList.remove('on'); });
         this.target = k;
+        handsEl.classList.toggle('has-on', k != null && !!keyEls[k]);
         if (k == null || !keyEls[k]) return;
         keyEls[k].classList.add('target');
         this.fingerOn(KEYINFO[k].f, 'on');
