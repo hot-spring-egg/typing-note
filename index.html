@@ -1372,38 +1372,67 @@
     // （1年生でも わかるように、1がめんに 1つの ことだけ）
     var TUTORIAL = [
       { title: 'F の ぽっちを さがそう', sub: 'ひだりての ひとさしゆびで F を おしてね', keys: ['f'],
-        say: 'エフの キーには、ぽっちが あるよ。ひだりての ひとさしゆびで さわって、エフを おしてね。' },
+        say: 'ひだりの ひとさしゆびで、エフを おしてね。' },
       { title: 'J の ぽっちを さがそう', sub: 'みぎての ひとさしゆびで J を おしてね', keys: ['j'],
-        say: 'ジェイの キーにも、ぽっちが あるよ。みぎての ひとさしゆびで、ジェイを おしてね。' },
+        say: 'みぎの ひとさしゆびで、ジェイを おしてね。' },
       { title: 'ひだりての ゆびを ならべよう', sub: 'A S D F を じゅんばんに おしてね', keys: ['a', 's', 'd', 'f'],
-        say: 'ひだりての ゆびを、エー、エス、ディー、エフに ならべよう。こゆびから じゅんばんに おしてね。' },
+        say: 'エー、エス、ディー、エフを、じゅんばんに おしてね。' },
       { title: 'みぎての ゆびを ならべよう', sub: 'J K L ; を じゅんばんに おしてね', keys: ['j', 'k', 'l', ';'],
-        say: 'みぎての ゆびを、ジェイ、ケー、エル、セミコロンに ならべよう。ひとさしゆびから じゅんばんに おしてね。' },
+        say: 'ジェイ、ケー、エル、セミコロンを、じゅんばんに おしてね。' },
       { title: 'おやゆびは スペース', sub: 'おやゆびで スペースを おしてね', keys: [' '],
-        say: 'おやゆびは、スペースキーの うえに おくよ。おやゆびで、スペースを おしてね。' }
+        say: 'おやゆびで、スペースを おしてね。' }
     ];
     var FINAL_STEP = { title: 'F と J を いっしょに おしてね', sub: 'おすと スタート！',
-      say: 'ゆびを ならべたら、エフと ジェイを いっしょに おしてね。スタートするよ。' };
+      say: 'エフと ジェイを、いっしょに おしてね。' };
     var KEY_YOMI = { f: 'エフ', j: 'ジェイ', a: 'エー', s: 'エス', d: 'ディー', k: 'ケー', l: 'エル', ';': 'セミコロン', ' ': 'スペース' };
 
     var R = null;   // { steps, i, got }
 
-    // よみあげ（ブラウザの こえ）。日本語の こえが ない 端末では よまない
+    // ---------- よみあげ（ブラウザの こえ） ----------
+    // こえが 画面より おくれて きこえる のを ふせぐ ために：
+    //  ・端末の 中に ある 日本語の こえ（localService）を えらぶ。
+    //    ネットの こえ（Android の Google の こえ など）は よみはじめるまでに じかんが かかる
+    //  ・とめた（cancel）すぐあとに よむと、Chrome では むしされたり おくれたり するので、すこし まつ
+    //  ・まえの ステップの こえが おくれて はじまったら、その ばで とめる（ばんごうで みわける）
+    //  ・文は みじかく
+    var jaVoice = null, speechToken = 0, speechTimer = null, speechKind = '';
+    function pickVoice() {
+      if (!window.speechSynthesis) return;
+      var ja = speechSynthesis.getVoices().filter(function (v) { return /^ja/i.test(v.lang); });
+      jaVoice = ja.filter(function (v) { return v.localService; })[0] || ja[0] || null;
+    }
+    if (window.speechSynthesis) {
+      pickVoice();
+      try { speechSynthesis.addEventListener('voiceschanged', pickVoice); } catch (e) { speechSynthesis.onvoiceschanged = pickVoice; }
+    }
     function canSpeak() {
       if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) return false;
       var v = speechSynthesis.getVoices();
-      return !v.length || v.some(function (x) { return /^ja/i.test(x.lang); });
+      return !v.length || !!jaVoice;   // こえの 一覧が まだ 来ていない ときは ためしに よむ
     }
-    function speak(text) {
+    function speak(text, kind) {
       if (!save.settings.sound || !save.settings.speak || !canSpeak()) return;
-      try {
-        speechSynthesis.cancel();
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = 'ja-JP'; u.rate = 0.9; u.pitch = 1.1;
-        speechSynthesis.speak(u);
-      } catch (e) { /* よめなくても すすめる */ }
+      speechKind = kind || '';
+      var my = ++speechToken;
+      clearTimeout(speechTimer);
+      try { if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel(); } catch (e) {}
+      speechTimer = setTimeout(function () {
+        if (my !== speechToken) return;
+        try {
+          var u = new SpeechSynthesisUtterance(text);
+          u.lang = 'ja-JP'; u.rate = 1.05; u.pitch = 1.1;
+          if (jaVoice) u.voice = jaVoice;
+          // おくれて はじまった ふるい こえは すぐ とめる
+          u.onstart = function () { if (my !== speechToken) { try { speechSynthesis.cancel(); } catch (e) {} } };
+          speechSynthesis.speak(u);
+        } catch (e) { /* よめなくても すすめる */ }
+      }, 80);
     }
-    function stopSpeak() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+    function stopSpeak() {
+      speechToken++;
+      clearTimeout(speechTimer);
+      try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    }
 
     function openReady(opts) {
       ready = opts;
@@ -1481,6 +1510,7 @@
       var want = st.keys[R.got];
       var sub = document.getElementById('ready-sub');
       if (k === want) {
+        if (speechKind === 'hint') stopSpeak();   // ただしく おせたら「〜を おしてね」は もう いらない
         R.got++;
         Dock.flash(k, 'hit', 150);
         SFX.ok(R.got);
@@ -1499,7 +1529,7 @@
         Dock.flash(k, 'wrong', 320);
         sub.className = 'ready-sub bad';
         sub.textContent = 'それは ' + keyLabel(k) + ' だよ。' + keyLabel(want) + ' を おしてね';
-        speak('それは ' + (KEY_YOMI[k] || keyLabel(k)) + ' だよ。' + KEY_YOMI[want] + ' を おしてね。');
+        speak(KEY_YOMI[want] + 'を おしてね。', 'hint');
       }
     }
 
