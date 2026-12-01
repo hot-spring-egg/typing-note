@@ -823,7 +823,8 @@
       if (f === 'T') return 'おやゆび';
       return (f.charAt(0) === 'L' ? 'ひだりの ' : 'みぎの ') + FINGER_NAME[f.charAt(1)];
     }
-    function keyLabel(k) { return k === ' ' ? 'スペース' : k.toUpperCase(); }
+    // キーの もじは こもじ（Chromebook の キーボードの ひょうきに あわせる）
+    function keyLabel(k) { return k === ' ' ? 'スペース' : k.toLowerCase(); }
 
     // ホームの キーから どっちへ のばすか（キーボードの ななめの 列に そって 列番号で くらべる）
     function directionOf(k) {
@@ -1143,12 +1144,12 @@
                                 .map(function (t) { return t.keys; }).join('');
           s.label = 'まとめ';
         } else if (s.keys) {
-          s.label = s.keys.toUpperCase().split('').join(' ');
+          s.label = s.keys.split('').join(' ');
           learned += s.keys;
         } else {
           s.label = s.name;
         }
-        s.title = s.keys ? s.keys.toUpperCase().split('').join(' と ') : s.name;
+        s.title = s.keys ? s.keys.split('').join(' と ') : s.name;
       });
     })();
 
@@ -1301,9 +1302,15 @@
       var slot = el.querySelector('.kb-slot');
       var w = slot ? slot.clientWidth : el.clientWidth;
       var hi = Math.max(14, Math.min(56, Math.floor(w / 12.6))), lo = 14;
+      var cards = el.querySelectorAll('.paper');
       function fits(k) {
         el.style.setProperty('--k', k + 'px');
-        return el.scrollHeight <= el.clientHeight + 1;
+        if (el.scrollHeight > el.clientHeight + 1) return false;
+        // 画面に おさまっても、カードの 下に はみだして いたら だめ（ての 下が きれる）
+        for (var i = 0; i < cards.length; i++) {
+          if (cards[i].scrollHeight > cards[i].clientHeight + 1) return false;
+        }
+        return true;
       }
       if (!fits(hi)) {
         while (hi - lo > 0.5) {
@@ -1371,18 +1378,18 @@
     // はじめての 子むけに、ホームポジションを 1つずつ たしかめる ステップ。
     // （1年生でも わかるように、1がめんに 1つの ことだけ）
     var TUTORIAL = [
-      { title: 'F の ぽっちを さがそう', sub: 'ひだりての ひとさしゆびで F を おしてね', keys: ['f'],
+      { title: 'f の ぽっちを さがそう', sub: 'ひだりての ひとさしゆびで f を おしてね', keys: ['f'],
         say: 'ひだりの ひとさしゆびで、エフを おしてね。' },
-      { title: 'J の ぽっちを さがそう', sub: 'みぎての ひとさしゆびで J を おしてね', keys: ['j'],
+      { title: 'j の ぽっちを さがそう', sub: 'みぎての ひとさしゆびで j を おしてね', keys: ['j'],
         say: 'みぎの ひとさしゆびで、ジェイを おしてね。' },
-      { title: 'ひだりての ゆびを ならべよう', sub: 'A S D F を じゅんばんに おしてね', keys: ['a', 's', 'd', 'f'],
+      { title: 'ひだりての ゆびを ならべよう', sub: 'a s d f を じゅんばんに おしてね', keys: ['a', 's', 'd', 'f'],
         say: 'エー、エス、ディー、エフを、じゅんばんに おしてね。' },
-      { title: 'みぎての ゆびを ならべよう', sub: 'J K L ; を じゅんばんに おしてね', keys: ['j', 'k', 'l', ';'],
+      { title: 'みぎての ゆびを ならべよう', sub: 'j k l ; を じゅんばんに おしてね', keys: ['j', 'k', 'l', ';'],
         say: 'ジェイ、ケー、エル、セミコロンを、じゅんばんに おしてね。' },
       { title: 'おやゆびは スペース', sub: 'おやゆびで スペースを おしてね', keys: [' '],
         say: 'おやゆびで、スペースを おしてね。' }
     ];
-    var FINAL_STEP = { title: 'F と J を いっしょに おしてね', sub: 'おすと スタート！',
+    var FINAL_STEP = { title: 'f と j を いっしょに おしてね', sub: 'おすと スタート！',
       say: 'エフと ジェイを、いっしょに おしてね。' };
     var KEY_YOMI = { f: 'エフ', j: 'ジェイ', a: 'エー', s: 'エス', d: 'ディー', k: 'ケー', l: 'エル', ';': 'セミコロン', ' ': 'スペース' };
 
@@ -1473,8 +1480,8 @@
       chips.textContent = '';
       Dock.clear();
       if (isFinal) {
-        chips.appendChild(chip('F ☐', '', 'fj-f'));
-        chips.appendChild(chip('J ☐', '', 'fj-j'));
+        chips.appendChild(chip('f ☐', '', 'fj-f'));
+        chips.appendChild(chip('j ☐', '', 'fj-j'));
         'asdfjkl;'.split('').forEach(function (k) { keyEls[k].classList.add('glow'); });
         Object.keys(HOME).forEach(function (f) { Dock.fingerOn(f, 'lit'); });
       } else {
@@ -1537,8 +1544,8 @@
       var ef = document.getElementById('fj-f'), ej = document.getElementById('fj-j');
       if (!ef || !ej) return;
       var f = !!held.f, j = !!held.j;
-      ef.classList.toggle('ok', f); ef.textContent = 'F ' + (f ? '✅' : '☐');
-      ej.classList.toggle('ok', j); ej.textContent = 'J ' + (j ? '✅' : '☐');
+      ef.classList.toggle('ok', f); ef.textContent = 'f ' + (f ? '✅' : '☐');
+      ej.classList.toggle('ok', j); ej.textContent = 'j ' + (j ? '✅' : '☐');
       fingerEls.L2.classList.toggle('on', f);
       fingerEls.R2.classList.toggle('on', j);
       if (f && j && !counting) countdown();
@@ -1617,9 +1624,9 @@
         var g = t.guide();
         roma.innerHTML = '<span class="done"></span><span class="cur"></span><span class="rest"></span>';
         roma.style.setProperty('--c', color);
-        roma.children[0].textContent = g.done.toUpperCase();
-        roma.children[1].textContent = g.rest.charAt(0).toUpperCase();
-        roma.children[2].textContent = g.rest.slice(1).toUpperCase();
+        roma.children[0].textContent = g.done;
+        roma.children[1].textContent = g.rest.charAt(0);
+        roma.children[2].textContent = g.rest.slice(1);
         roma.classList.remove('miss');
         if (missed) { void roma.offsetWidth; roma.classList.add('miss'); }
         document.getElementById('w-queue').textContent =
@@ -1647,7 +1654,7 @@
           s.style.setProperty('--c', color);
           if (missed) s.classList.add('miss');
         }
-        s.textContent = ch === ' ' ? '␣' : ch.toUpperCase();
+        s.textContent = ch === ' ' ? '␣' : ch;
         el.appendChild(s);
       });
     }
